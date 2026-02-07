@@ -1,0 +1,361 @@
+{
+  "name": "Customer Feedback Sentiment Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Texto original\nconst textoOriginal = $json.body.text;\n\n// Normaliza: minúsculo + sem acentos\nconst text = textoOriginal\n  .toLowerCase()\n  .normalize('NFD')\n  .replace(/[\\u0300-\\u036f]/g, '');\n\n// Lista de palavras negativas (normalizadas)\nconst palavrasNegativas = [\n  'ruim',\n  'pessimo',\n  'horrivel',\n  'odiei',\n  'odeio',\n  'lento',\n  'demora',\n  'demorado',\n  'problema',\n  'problemas',\n  'falha',\n  'falhou',\n  'erro',\n  'errado',\n  'bug',\n  'quebrado',\n  'travou',\n  'trava',\n  'insatisfeito',\n  'insatisfatorio',\n  'atraso',\n  'atrasado',\n  'decepcionante',\n  'decepcao',\n  'nao funciona',\n  'nunca mais',\n  'mal atendimento'\n];\n\n// Verifica se alguma palavra negativa aparece\nconst ehNegativo = palavrasNegativas.some(palavra =>\n  text.includes(palavra)\n);\n\n// Data formatada PT-BR\nconst dataFormatada = new Date().toLocaleString('pt-BR', {\n  timeZone: 'America/Sao_Paulo'\n});\n\n// Retorno final (Sheets)\nreturn {\n  json: {\n    sentiment: ehNegativo ? 'Negativo' : 'Positivo',\n    ehNegativo,\n    data: dataFormatada,\n    text: textoOriginal\n  }\n};\n"
+      },
+      "id": "c3aec47c-fcda-40ff-831c-77aa0aa803f8",
+      "name": "Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -340,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c8376774-57f6-4105-9043-06fe67035b87",
+              "leftValue": "={{ $json.ehNegativo }}",
+              "rightValue": "negativo",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b1d5bb48-f992-4557-9166-c3fa52f9e1a6",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -180,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3fecabc5-fd65-47a7-bb0e-60af9bca8115",
+              "name": "alert",
+              "value": "Feedback negativo recebido",
+              "type": "string"
+            },
+            {
+              "id": "c65166f6-a75c-4133-96cc-04a159e10b62",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "bdb4e26b-2f4c-4374-8be5-46a31c3f42b3",
+              "name": "sentiment",
+              "value": "={{ $json.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "58f251a2-08e1-43f2-a3c0-6acdc4f3aafb",
+              "name": "date",
+              "value": "={{ $json.data }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "55f897b0-e06f-436a-a8aa-cb26bd70eab3",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3f218000-102c-4518-86f3-d67bc71a7a7b",
+              "name": "alert",
+              "value": "Sem alerta (comentário não negativo)",
+              "type": "string"
+            },
+            {
+              "id": "11c48fc9-e90a-420a-be23-55dac4286e88",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "81a271f5-35a0-44ea-b3a1-fc62b4d26cd9",
+              "name": "sentiment",
+              "value": "={{ $json.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "c97ef3ec-d45d-4387-a44e-d2639da9d3b3",
+              "name": "data",
+              "value": "={{ $json.data }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a20b5071-0d2f-422d-8f91-f8f691b095e1",
+      "name": "Edit Fields1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "7c1bf981-bab2-4bde-86e1-5f1d27673e35",
+      "name": "Respond to Webhook1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "feedback-marca",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "320e21de-b080-4ebc-8ca6-7977a0f72947",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -500,
+        240
+      ],
+      "webhookId": "YOUR_API_KEY_HERE"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_API_KEY_HERE",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "text",
+              "displayName": "text",
+              "type": "string"
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "type": "string"
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "637b1aea-0813-474f-bf15-f0eaf2ea1620",
+      "name": "Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        40,
+        180
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_API_KEY_HERE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_API_KEY_HERE",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "text",
+              "displayName": "text",
+              "type": "string"
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "type": "string"
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4c44236d-09c6-40b8-9ff7-e30ea0034195",
+      "name": "Google Sheets1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        40,
+        340
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_API_KEY_HERE",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google Sheets1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
